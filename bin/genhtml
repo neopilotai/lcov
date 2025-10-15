@@ -94,6 +94,7 @@ use Storable qw(dclone);
 use FindBin;
 use Time::HiRes;    # for profiling
 use Storable;
+use JSON;
 use POSIX;
 use Data::Dumper;
 
@@ -7519,6 +7520,7 @@ END_OF_USAGE
 sub print_overall_rate($$$$$$)
 {
     my ($currentTrace, $ln_do, $fn_do, $br_do, $mcdc_do, $summary) = @_;
+    my %data;
 
     # use verbosity level -1:  so print unless user says "-q -q"...really quiet
     info(-1, "Overall coverage rate:\n");
@@ -7543,6 +7545,9 @@ sub print_overall_rate($$$$$$)
              get_overall_line($summary->get("found", $type),
                               $summary->get("hit", $type),
                               $name));
+            $data{$name}{'_summary'} = get_overall_line($summary->get("found", $type),
+                                                        $summary->get("hit", $type),
+                                                        $name);
         if ($main::show_tla) {
             for my $tla (@SummaryInfo::tlaPriorityOrder) {
                 my $v = $summary->get($tla, $type);
@@ -7553,13 +7558,24 @@ sub print_overall_rate($$$$$$)
                     $tla;
                 my $f = '.' x ($width - (length($indent) + length($label)));
                 info(-1, "  $indent$label$f: $v\n");
+                $data{$name}{$label} = $v;
             }
         }
     }
+    save_as_json(\%data);
     summarize_cov_filters();
     summarize_messages();
 }
 
+sub save_as_json {
+    my ($data_ref) = @_;
+
+    my $json_str = encode_json($data_ref);
+
+    open my $fh, '>', File::Spec->catfile($output_directory, 'summary.json') or die "Failed to open file: $!";
+    print $fh $json_str;
+    close $fh;
+}
 #
 # gen_html()
 #
